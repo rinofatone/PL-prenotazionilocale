@@ -1668,7 +1668,7 @@ const bookingForm = document.getElementById('bookingForm');
 const repeatFrequency = document.getElementById('repeatFrequency');
 const repeatControls = document.getElementById('repeatControls'); 
 const statusMsg = document.getElementById('statusMsg');
-const bookingLeadMessage = 'Il locale deve essere prenotato almeno la mezza giornata precedente: al mattino per il pomeriggio, al pomeriggio o alla sera per il giorno successivo.';
+const bookingLeadMessage = 'Il locale deve essere prenotato almeno la mezza giornata precedente: al mattino per il pomeriggio, al pomeriggio o alla sera per il giorno successivo. In assenza di prenotazioni, la precedenza sarà data alle esigenze degli anziani e, negli altri casi, a chi arriva per primo.';
 function meetsBookingLeadTime(date, start, now = new Date()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit',
