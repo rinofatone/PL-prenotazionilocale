@@ -1399,7 +1399,7 @@ async function addReservationRepeatedFirebase(base, untilDate, frequency){
               const dstr = formatDateStr(current);
               const candidate = { ...base, date: dstr, createdAt: nowTs };
               
-              if (!hasConflictRealtime(candidate, currentReservations)) {
+              if (meetsBookingLeadTime(candidate.date, candidate.start) && !hasConflictRealtime(candidate, currentReservations)) {
                   const newRef = push(reservationsRef);
                   await set(newRef, { 
                       name: candidate.name, 
@@ -1425,7 +1425,7 @@ async function addReservationRepeatedFirebase(base, untilDate, frequency){
       const dstr = formatDateStr(current); 
       const candidate = {...base, date: dstr, createdAt: nowTs};
       
-      if(!hasConflictRealtime(candidate, currentReservations)){
+      if(meetsBookingLeadTime(candidate.date, candidate.start) && !hasConflictRealtime(candidate, currentReservations)){
           const newRef = push(reservationsRef);
           await set(newRef, { 
               name: candidate.name, 
@@ -1454,6 +1454,7 @@ async function addReservationRepeatedFirebase(base, untilDate, frequency){
 }
 
 async function addReservationOneFirebase(r){
+  if (!meetsBookingLeadTime(r.date, r.start)) return {ok:false, message:bookingLeadMessage};
   if(hasConflictRealtime(r, currentReservations)) 
     return {ok:false, message:'Conflitto con prenotazione esistente o orario non valido.'};
 
@@ -1667,6 +1668,23 @@ const bookingForm = document.getElementById('bookingForm');
 const repeatFrequency = document.getElementById('repeatFrequency');
 const repeatControls = document.getElementById('repeatControls'); 
 const statusMsg = document.getElementById('statusMsg');
+const bookingLeadMessage = 'Il locale deve essere prenotato almeno la mezza giornata precedente: al mattino per il pomeriggio, al pomeriggio o alla sera per il giorno successivo.';
+function meetsBookingLeadTime(date, start, now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+  }).formatToParts(now).map(p => [p.type, p.value]));
+  const today = parts.year + '-' + parts.month + '-' + parts.day;
+  if (date > today) return true;
+  if (date < today) return false;
+  return Number(parts.hour) < 12 && timeToMinutes(start) >= 720;
+}
+['date', 'startTime'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    if (statusMsg.textContent === bookingLeadMessage) statusMsg.textContent = '';
+  });
+});
+
 
 bookingForm.addEventListener('submit', async function(e){ 
   e.preventDefault(); 
@@ -1708,13 +1726,17 @@ bookingForm.addEventListener('submit', async function(e){
       } 
   }
   
+  if (!meetsBookingLeadTime(date, start)) {
+    statusMsg.textContent = bookingLeadMessage;
+    return;
+  }
   const baseRes = {name, congregation, description, phone, people, date, start, end}; 
 
   if(!isRepeating){ 
     const result=await addReservationOneFirebase(baseRes); 
     if(!result.ok){ 
       statusMsg.textContent=result.message; 
-      setTimeout(()=> statusMsg.textContent='',3500); 
+      if (result.message !== bookingLeadMessage) setTimeout(()=> { if (statusMsg.textContent === result.message) statusMsg.textContent=''; },3500); 
       return; 
     } 
     statusMsg.textContent='Prenotazione salvata'; 
